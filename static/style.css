@@ -1,7 +1,7 @@
 /* RLTR project page.
    Layout idea: one centred hero, then alternating plain / tinted bands in a 1080px column.
    Colour carries roles: green = RLTR, blue = RLVR, grey = base model,
-   warm = the trainable generator, violet = the frozen receiver. */
+   the trainable generator shares the accent green, the frozen receiver is a quiet slate. */
 :root {
   color-scheme: light;
   --paper: #ffffff;
@@ -17,10 +17,9 @@
   --rlvr: #257de0;
   --base: #8a8f98;
 
-  --warm: #d9541e;        /* generator, trainable */
-  --warm-wash: #fdeee6;
-  --cold: #6a4ce2;        /* receiver, frozen */
-  --cold-wash: #efebfd;
+  --gen: #008a5e;         /* generator, trainable: the model RLTR trains */
+  --rcv: #4f6170;         /* receiver, frozen */
+  --rcv-wash: #e9eef1;
   --step: #f2a600;        /* reasoning tokens */
   --step-wash: #fff4d6;
   --bad: #dc3c3d;
@@ -176,9 +175,9 @@ blockquote {
 .ctl:hover { color: var(--ink); background: var(--band); }
 
 .stage { margin-top: 18px; }
-.lane { --tone: var(--warm); padding: 14px 16px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--tone) 24%, transparent); transition: box-shadow .4s, border-color .4s; }
-.lane-gen { background: #fff9f5; }
-.lane-rcv { --tone: var(--cold); background: #f8f6ff; }
+.lane { --tone: var(--gen); padding: 14px 16px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--tone) 24%, transparent); transition: box-shadow .4s, border-color .4s; }
+.lane-gen { background: #f7fcf9; }
+.lane-rcv { --tone: var(--rcv); background: #f5f7f8; }
 .lane.active { border-color: color-mix(in srgb, var(--tone) 60%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 14%, transparent); }
 .lane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 12px; }
 .actor { display: flex; align-items: center; gap: 10px; }
@@ -207,7 +206,7 @@ blockquote {
 }
 .chip.r { background: var(--step-wash); border-color: color-mix(in srgb, var(--step) 70%, transparent); }
 .chip.a { background: var(--rltr-wash); border-color: color-mix(in srgb, var(--rltr) 55%, transparent); font-weight: 500; }
-.chip.rr { background: var(--cold-wash); border-color: color-mix(in srgb, var(--cold) 45%, transparent); }
+.chip.rr { background: var(--rcv-wash); border-color: color-mix(in srgb, var(--rcv) 42%, transparent); }
 .chip.a.wrong { background: var(--bad-wash); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
 .chip.copy { border-style: dashed; }
 .chip.off { opacity: 0; transform: translateY(5px) scale(.94); }
