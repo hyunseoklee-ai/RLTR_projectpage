@@ -354,38 +354,6 @@
     onceVisible(host);
   })();
 
-  /* Motivation: what RLVR training does to its own accuracy and to transferability. */
-  (function rlvrTrend() {
-    var host = $('rlvrTrend');
-    if (!host) return;
-    var SVGNS = 'http://www.w3.org/2000/svg', W = 120, H = 40, PAD = 5, SPAN = 3.8;
-    function node(tag, attrs) {
-      var n = document.createElementNS(SVGNS, tag);
-      Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
-      return n;
-    }
-    [{ name: 'Average accuracy', vals: DYN[0].rlvr },
-     { name: 'Transferability', vals: DYN[2].rlvr }].forEach(function (r) {
-      var last = r.vals.length - 1, a = r.vals[0], b = r.vals[last], d = b - a;
-      var mid = (Math.min.apply(null, r.vals) + Math.max.apply(null, r.vals)) / 2;
-      function X(i) { return PAD + i * (W - 2 * PAD) / last; }
-      function Y(v) { return H / 2 - (v - mid) / SPAN * (H - 2 * PAD); }
-      var row = el('div', 'trend-row');
-      var name = el('div', 'trend-name', r.name);
-      name.appendChild(el('small', null, fmt(a) + ' \u2192 ' + fmt(b)));
-      var svg = node('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img',
-        'aria-label': r.name + ' under RLVR from step 10 to step 150: ' + fmt(a) + ' to ' + fmt(b) });
-      svg.appendChild(node('path', { 'class': 'ln', pathLength: 1,
-        d: r.vals.map(function (v, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }).join('') }));
-      svg.appendChild(node('circle', { 'class': 'pt pt0', cx: X(0), cy: Y(a), r: 3 }));
-      svg.appendChild(node('circle', { 'class': 'pt', cx: X(last), cy: Y(b), r: 3.5 }));
-      var delta = el('b', 'trend-delta grow-late' + (d < 0 ? ' down' : ''), (d < 0 ? '\u2212' : '+') + fmt(Math.abs(d)) + ' pp');
-      row.appendChild(name); row.appendChild(svg); row.appendChild(delta);
-      host.appendChild(row);
-    });
-    onceVisible(host);
-  })();
-
   (function selfBars() {
     var host = $('selfBars');
     SELF.forEach(function (r) {
