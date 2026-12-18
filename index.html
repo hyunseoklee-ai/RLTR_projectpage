@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLTR: Learning Robust Reasoning via Transfer</title>
+<meta name="description" content="RLTR adds a transfer reward to RLVR: a model is rewarded when a different model can continue its truncated reasoning to the right answer. ICLR 2027.">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="Beyond Correctness: Learning Robust Reasoning via Transfer">
+<meta property="og:description" content="RLTR rewards reasoning that another model can finish. +5.8 pp Maj@64 on AMC23 and 2.5× fewer training steps than RLVR. ICLR 2027.">
+<meta property="og:url" content="https://hyunseoklee-ai.github.io/RLTR_projectpage/">
+<meta property="og:image" content="https://hyunseoklee-ai.github.io/RLTR_projectpage/static/og.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23008a5e'/%3E%3Cpath d='M7 16h7M18 16h7' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M16 6v20' stroke='%23fff' stroke-width='1.6' stroke-dasharray='2.5 2.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+
+<div class="progress" id="progress" aria-hidden="true"></div>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>RLTR</a>
+    <nav aria-label="Sections">
+      <a href="#motivation">Motivation</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#analysis">Analysis</a>
+      <a href="#bibtex">BibTeX</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ───────────── Hero ───────────── -->
+<section class="hero wrap">
+  <p class="venue">ICLR 2027</p>
+  <h1>Beyond Correctness: Learning Robust Reasoning <em>via Transfer</em></h1>
+
+  <p class="authors">
+    <span><a href="https://hyunseoklee-ai.github.io/">Hyunseok Lee</a><sup>1&dagger;</sup></span>
+    <span>Soheil Abbasloo<sup>2</sup></span>
+    <span><a href="https://jihoontack.github.io">Jihoon Tack</a><sup>2</sup></span>
+    <span><a href="https://alinlab.kaist.ac.kr/shin.html">Jinwoo Shin</a><sup>1</sup></span>
+  </p>
+  <p class="affil"><span><sup>1</sup>KAIST</span><span><sup>2</sup>Microsoft Research</span></p>
+  <p class="affil-note"><sup>&dagger;</sup>Work done during an internship at Microsoft Research.</p>
+
+  <div class="actions">
+    <a class="btn btn-solid" href="https://arxiv.org/abs/2602.08489">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z"/><path d="M12 2.5V6h3.5M7.5 10h5M7.5 13h5"/></svg>Paper
+    </a>
+    <span class="btn btn-off" aria-disabled="true">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6l-4 4 4 4M13 6l4 4-4 4"/></svg>Code, coming soon
+    </span>
+    <a class="btn" href="#bibtex">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4c-2 0-1 3-3 3v0c2 0 1 3 3 3M14 4c2 0 1 3 3 3v0c-2 0-1 3-3 3" transform="translate(0 3)"/></svg>BibTeX
+    </a>
+  </div>
+
+  <p class="lede">
+    Standard RL for reasoning rewards a model for reaching the right answer.
+    <strong>RLTR</strong> also rewards it when a <em>different</em> model can take over its
+    half-finished reasoning and still get there. The model learns reasoning that agrees with
+    itself across samples, trains in fewer steps, and stays useful beyond the model that wrote it.
+  </p>
+</section>
+
+<!-- ───────────── Motivation ───────────── -->
+<section class="band" id="motivation">
+  <div class="wrap split">
+    <div class="prose">
+      <p class="eyebrow">Motivation</p>
+      <h2>A correct answer says little about the reasoning behind it</h2>
+      <p>
+        Reinforcement learning with verifiable rewards (RLVR) checks one thing: the final answer.
+        Two solutions that end at the same answer earn the same reward, whether the steps in
+        between form a clear derivation or a leap nobody else could follow.
+      </p>
+      <p>
+        Hand the first part of each solution to another solver and the difference shows. From a
+        prefix that states what has been established, the solver finishes the problem. From one
+        that hides its intermediate results, or gets one wrong, it does not.
+      </p>
+      <p>
+        So whether a different model can continue the reasoning tells us about the process itself,
+        and it can still be checked against a verifiable answer.
+      </p>
+      <blockquote>Good reasoning should remain useful beyond the mind that produced it.</blockquote>
+    </div>
+
+    <figure class="card sees" aria-labelledby="seescap">
+      <figcaption id="seescap" class="card-title">Two solutions, same final answer</figcaption>
+      <table class="sees-tbl">
+        <thead>
+          <tr><th></th><th>Final answer<small>what RLVR checks</small></th><th>After transfer<small>another model continues it</small></th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Solution A<small>states each intermediate result</small></th>
+            <td><span class="verdict ok"><i>&#10003;</i>correct</span></td>
+            <td><span class="verdict ok"><i>&#10003;</i>correct</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Solution B<small>leaves its steps implicit</small></th>
+            <td><span class="verdict ok"><i>&#10003;</i>correct</span></td>
+            <td><span class="verdict no"><i>&#10005;</i>wrong</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="measured">
+        <p class="measured-title">Measured in the paper: how often the receiver reaches the right answer</p>
+        <div class="hbars" id="errBars"></div>
+      </div>
+      <p class="fine">The table is an illustration. The bars use 293 MATH-500 prefixes that two blind judges flagged as containing an error.</p>
+    </figure>
+  </div>
+</section>
+
+<!-- ───────────── Method ───────────── -->
+<section class="wrap sect" id="method">
+  <p class="eyebrow">Method</p>
+  <h2>Reward reasoning that another model can finish</h2>
+  <p class="sect-lede">
+    RLTR keeps the RLVR answer reward and adds a <strong>transfer reward</strong>. Each solution is cut
+    at a random point, and a frozen receiver model continues from the prefix. If the receiver
+    reaches the correct answer, the prefix carried the idea, and the generator is rewarded for it.
+    If it does not, the transfer reward is zero, even when the generator&rsquo;s own answer was right.
+  </p>
+
+  <figure class="loop card" id="loop" aria-label="Animated schematic of one RLTR training step">
+    <div class="loop-head">
+      <p class="problem"><span class="tag">Problem</span>
+        Write &sum;<sub>j&ge;1</sub>&sum;<sub>k&ge;1</sub> 1/(j+k)<sup>3</sup> in terms of
+        p&nbsp;=&nbsp;&sum;&nbsp;1/k<sup>2</sup> and q&nbsp;=&nbsp;&sum;&nbsp;1/k<sup>3</sup>.</p>
+      <div class="loop-ctl">
+        <div class="seg" role="group" aria-label="Generator solution shown">
+          <button type="button" id="trA" aria-pressed="true">Steps stated</button>
+          <button type="button" id="trB" aria-pressed="false">Steps implicit</button>
+        </div>
+        <button type="button" class="ctl" id="playBtn" aria-label="Pause animation">Pause</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="lane lane-gen" id="laneGen">
+        <div class="lane-head">
+          <div class="actor">
+            <span class="actor-icon" id="actorGen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2c1 3 4.2 4.6 4.2 8.6a4.2 4.2 0 0 1-8.4 0c0-1.6.7-2.7 1.6-3.6.3 1.2.9 1.9 1.6 1.9C9.5 6.7 9.2 4.2 10 2z"/></svg></span>
+            <strong>Generator</strong><span class="role">being trained</span>
+          </div>
+          <div class="check" id="genCheck"><span class="check-label">Answer reward</span><span class="check-val"></span></div>
+        </div>
+        <div class="trace" id="genTrace"></div>
+      </div>
+
+      <div class="handoff" id="handoff"><span class="handoff-pill" id="cutLabel"></span></div>
+
+      <div class="lane lane-rcv" id="laneRcv">
+        <div class="lane-head">
+          <div class="actor">
+            <span class="actor-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M3.1 6l13.8 8M3.1 14l13.8-8M8 3.5l2 1.6 2-1.6M8 16.5l2-1.6 2 1.6"/></svg></span>
+            <strong>Receiver</strong><span class="role">frozen, separate model</span>
+          </div>
+          <div class="check" id="rcvCheck"><span class="check-label">Transfer reward</span><span class="check-val"></span></div>
+        </div>
+        <div class="trace" id="rcvTrace"></div>
+      </div>
+    </div>
+
+    <div class="total" id="total">
+      <div class="term" id="termAns"><span class="term-label">Answer</span><span class="term-val"><i>0.1 &times;</i> <b id="eqAns"></b></span></div>
+      <span class="op" aria-hidden="true">+</span>
+      <div class="term" id="termTr"><span class="term-label">Transfer</span><span class="term-val"><i>1.0 &times;</i> <b id="eqTr"></b></span></div>
+      <span class="op" aria-hidden="true">=</span>
+      <div class="term sum" id="termSum"><span class="term-label">Reward</span><span class="term-val"><b id="eqSum"></b></span></div>
+      <p class="total-note" id="totalNote"></p>
+    </div>
+
+    <ol class="steps" id="steps">
+      <li><b>Generate</b> The generator solves the problem and its answer is checked.</li>
+      <li><b>Cut</b> The reasoning is truncated at a random point.</li>
+      <li><b>Transfer</b> The prefix goes to a frozen receiver, which continues it.</li>
+      <li><b>Reward</b> Both checks are combined and the generator is updated.</li>
+    </ol>
+    <figcaption class="fine">Schematic with simplified traces. The first is abridged from a model output in the paper;
+      the second is an illustration. Weights 0.1 and 1.0 are the ones used in the paper; a small format reward is omitted here.</figcaption>
+  </figure>
+
+  <div class="notes">
+    <div>
+      <h3>The cut point is random</h3>
+      <p>The truncation ratio &tau; is drawn uniformly from 0.3 to 0.9, so the reasoning has to be
+        useful wherever it is interrupted, not at one fixed boundary.</p>
+    </div>
+    <div>
+      <h3>The receiver is another model</h3>
+      <p>A smaller frozen model continues the prefix once (Qwen2.5-3B for a 7B generator).
+        Continuing with a copy of the generator itself helps much less.</p>
+    </div>
+    <div>
+      <h3>No learned verifier</h3>
+      <p>The signal is still a verifiable answer check, applied to the receiver&rsquo;s answer.
+        There is no process reward model to train.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── Results ───────────── -->
+<section class="band" id="results">
+  <div class="wrap">
+    <p class="eyebrow">Results</p>
+    <h2>Higher accuracy, and much stronger agreement across samples</h2>
+
+    <div class="tiles">
+      <div class="tile">
+        <div class="tile-val">+5.8<small>pp</small></div>
+        <div class="tile-label">Maj@64 on AMC23 over RLVR</div>
+        <div class="tile-sub">61.7 &rarr; 67.5</div>
+      </div>
+      <div class="tile">
+        <div class="tile-val">+3.2<small>pp</small></div>
+        <div class="tile-label">Average accuracy on AIME2024 over RLVR</div>
+        <div class="tile-sub">11.6 &rarr; 14.8</div>
+      </div>
+      <div class="tile">
+        <div class="tile-val">2.5&times;</div>
+        <div class="tile-label">Fewer training steps to match RLVR on MATH-500</div>
+        <div class="tile-sub">40 steps instead of 100</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Four math benchmarks, same generator and training data</h3>
+        <ul class="legend" aria-label="Series">
+          <li><i class="key key-rltr"></i>RLTR (ours)</li>
+          <li><i class="key key-rlvr"></i>RLVR</li>
+          <li><i class="key key-base"></i>Base model</li>
+        </ul>
+      </div>
+      <div class="multiples" id="mainCharts"></div>
+      <p class="fine">Qwen2.5-7B-Instruct trained on 3K MATH problems. Acc. is the mean accuracy of a single sample;
+        Maj@K is the accuracy of a majority vote over K samples. Mean of three seeds. Each panel has its own y-axis.
+        The gains are largest on the two hardest benchmarks.</p>
+      <details class="tbl">
+        <summary>Show the numbers</summary>
+        <div class="tbl-scroll" id="mainTable"></div>
+      </details>
+    </div>
+
+    <div class="split support">
+      <div class="prose">
+        <h3>RLVR&rsquo;s gain stops at a single sample</h3>
+        <p>RLVR lifts the accuracy of one sample, but its samples do not agree with each other any
+          more than before, so majority voting ends slightly below the base model. RLTR improves both.</p>
+      </div>
+    <figure class="card gap-fig" aria-labelledby="gapcap">
+      <figcaption id="gapcap" class="card-title">What RLVR training changes on MATH-500</figcaption>
+      <div class="gap-rows">
+        <div class="gap-row">
+          <div class="gap-label">Single-sample accuracy</div>
+          <div class="gap-delta">+5.2 pp</div>
+          <div class="gap-track" data-from="71.0" data-to="76.2"></div>
+        </div>
+        <div class="gap-row">
+          <div class="gap-label">Majority vote over 64 samples</div>
+          <div class="gap-delta flat">−0.4 pp</div>
+          <div class="gap-track" data-from="82.6" data-to="82.2"></div>
+        </div>
+      </div>
+      <ul class="legend gap-legend" aria-label="Points">
+        <li><i class="sw sw-dot sw-basedot"></i>Base model</li>
+        <li><i class="sw sw-dot sw-rlvrdot"></i>After RLVR</li>
+      </ul>
+      <p class="fine">Qwen2.5-7B-Instruct, accuracy in %. Both rows share one scale.</p>
+    </figure>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Training on MATH-500: faster, and it keeps improving</h3>
+        <ul class="legend" aria-label="Series">
+          <li><i class="key key-rltr"></i>RLTR (ours)</li>
+          <li><i class="key key-rlvr"></i>RLVR</li>
+        </ul>
+      </div>
+      <div class="multiples three" id="dynCharts"></div>
+      <p class="fine">Transferability is the accuracy of the frozen receiver when it continues from 70% of the
+        generator&rsquo;s reasoning. Under RLVR it falls late in training while Maj@64 stalls; under RLTR both keep rising.
+        The receiver adds about 7% training compute per step, and RLTR still reaches RLVR&rsquo;s best accuracy with 2.3&times; less compute.</p>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">The gain carries over to other models and to vision</h3>
+      <div class="tbl-scroll">
+        <table class="gen">
+          <thead><tr><th>Generator</th><th>Benchmark</th><th class="num">RLVR</th><th class="num">RLTR</th><th class="num">Gain</th></tr></thead>
+          <tbody>
+            <tr><td>Qwen3-8B</td><td>AIME2024 <small>Maj@32</small></td><td class="num">78.9</td><td class="num"><b>83.3</b></td><td class="num"><span class="gain">+4.4</span></td></tr>
+            <tr><td>Qwen3-8B</td><td>AIME2025 <small>Maj@32</small></td><td class="num">75.6</td><td class="num"><b>78.7</b></td><td class="num"><span class="gain">+3.1</span></td></tr>
+            <tr><td>Llama-3.1-8B</td><td>MATH-500 <small>Maj@64</small></td><td class="num">59.8</td><td class="num"><b>64.2</b></td><td class="num"><span class="gain">+4.4</span></td></tr>
+            <tr><td>Qwen2.5-VL-7B</td><td>MMK12 <small>Maj@16</small></td><td class="num">61.2</td><td class="num"><b>64.4</b></td><td class="num"><span class="gain">+3.2</span></td></tr>
+            <tr><td>Qwen2.5-VL-7B</td><td>MathVista <small>Maj@16</small></td><td class="num">72.8</td><td class="num"><b>73.6</b></td><td class="num"><span class="gain">+0.8</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── Analysis ───────────── -->
+<section class="wrap sect" id="analysis">
+  <p class="eyebrow">Analysis</p>
+  <h2>What changes in the reasoning</h2>
+
+  <div class="findings">
+    <article class="card finding">
+      <h3>Prefixes are more useful wherever you cut</h3>
+      <p>Receiver accuracy from RLTR prefixes is higher at every truncation ratio, including the first
+        10% of the reasoning. The gain also appears with receivers never used in training (Llama and
+        Mistral), though its size depends on the receiver and the cut point.</p>
+      <ul class="legend" aria-label="Series">
+        <li><i class="key key-rltr"></i>RLTR</li>
+        <li><i class="key key-rlvr"></i>RLVR</li>
+        <li><i class="key key-base"></i>Base</li>
+      </ul>
+      <div id="ratioChart"></div>
+      <p class="fine">MATH-500, Qwen2.5-3B receiver. x: share of the reasoning kept.</p>
+    </article>
+
+    <article class="card finding">
+      <h3>Blind judges prefer how RLTR reasons</h3>
+      <p>Three LLM judges from different model families compared paired traces without seeing the
+        reference answer. RLTR traces win more often on every criterion: they state intermediate
+        goals and results more explicitly and check their own work.</p>
+      <ul class="legend" aria-label="Outcome">
+        <li><i class="sw sw-win"></i>RLTR better</li>
+        <li><i class="sw sw-draw"></i>Tie</li>
+        <li><i class="sw sw-loss"></i>RLVR better</li>
+      </ul>
+      <div class="judge" id="judge"></div>
+      <p class="fine">Pairwise outcome share, pooled over judges.</p>
+    </article>
+
+    <article class="card finding">
+      <h3>The reward follows the math, not the wording</h3>
+      <p>Edit a prefix and see what the receiver does. Rewording the prose barely moves its accuracy.
+        Changing one digit in the latest intermediate result costs ten points. Judged before any
+        continuation, RLTR prefixes are also more often correct.</p>
+      <div class="edits">
+        <div class="edit">
+          <div class="edit-val">−0.2<small>pp</small></div>
+          <div class="edit-bar"><i style="--w:1.7%"></i></div>
+          <div class="edit-label">Reword the prose</div>
+        </div>
+        <div class="edit">
+          <div class="edit-val">−10.4<small>pp</small></div>
+          <div class="edit-bar"><i style="--w:100%"></i></div>
+          <div class="edit-label">One wrong digit in an intermediate result</div>
+        </div>
+      </div>
+      <p class="fine">Change in receiver accuracy after the edit.</p>
+    </article>
+
+    <article class="card finding">
+      <h3>It has to be a different model</h3>
+      <p>Cutting and continuing is not enough on its own. When a frozen copy of the generator plays
+        the receiver, the benefit on hard problems disappears. A separate receiver gives consistent
+        gains on all four benchmarks.</p>
+      <div class="hbars" id="selfBars"></div>
+      <p class="fine">Maj@64 on AIME2024.</p>
+    </article>
+  </div>
+</section>
+
+<!-- ───────────── BibTeX ───────────── -->
+<section class="band" id="bibtex">
+  <div class="wrap">
+    <p class="eyebrow">Citation</p>
+    <h2>BibTeX</h2>
+    <div class="bib">
+      <button type="button" class="ctl" id="copyBib">Copy</button>
+<pre id="bibText">@inproceedings{lee2027beyond,
+  title     = {Beyond Correctness: Learning Robust Reasoning via Transfer},
+  author    = {Lee, Hyunseok and Abbasloo, Soheil and Tack, Jihoon and Shin, Jinwoo},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2027}
+}</pre>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <p>Beyond Correctness: Learning Robust Reasoning via Transfer. ICLR 2027.</p>
+</footer>
+
+<div class="tip" id="tip" role="status" hidden></div>
+<script src="static/main.js"></script>
+</body>
+</html>
